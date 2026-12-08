@@ -1,0 +1,5 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body { @apply bg-[#f4f8fc] text-slate-800 antialiased; font-family: "Inter", system-ui, sans-serif; }
+.card { @apply rounded-2xl border border-slate-200/70 bg-white shadow-sm; }
