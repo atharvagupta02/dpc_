@@ -4,25 +4,69 @@ import { DEMO_USERS } from "../data/mock.js";
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
-// FRONTEND-ONLY auth: checks demo accounts and keeps the session in localStorage.
-// Later, login()/logout() are the only two functions we swap for Supabase calls.
+const USERS_KEY = "dpc_users";
+const SESSION_KEY = "dpc_user";
+
+const readUsers = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+    return [...DEMO_USERS, ...saved.filter((u) => u.role === "parent")];
+  } catch {
+    return DEMO_USERS;
+  }
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("dpc_user")); } catch { return null; }
+    try {
+      return JSON.parse(localStorage.getItem(SESSION_KEY));
+    } catch {
+      return null;
+    }
   });
 
   const login = async (email, password, role) => {
-    const found = DEMO_USERS.find(
-      (u) => u.email === email.trim().toLowerCase() && u.password === password && u.role === role
+    const found = readUsers().find(
+      (u) =>
+        u.email === email.trim().toLowerCase() &&
+        u.password === password &&
+        u.role === role,
     );
-    if (!found) throw new Error("Invalid email, password or role.");
+    if (!found)
+      throw new Error("Incorrect email or password. Please try again.");
     const { password: _pw, ...safe } = found;
-    localStorage.setItem("dpc_user", JSON.stringify(safe));
+    localStorage.setItem(SESSION_KEY, JSON.stringify(safe));
     setUser(safe);
     return safe;
   };
 
-  const logout = () => { localStorage.removeItem("dpc_user"); setUser(null); };
+  const signup = async ({ name, email, password }) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = readUsers().some((u) => u.email === normalizedEmail);
+    if (existing) throw new Error("An account with this email already exists.");
+    const newUser = {
+      name: name.trim(),
+      email: normalizedEmail,
+      password,
+      role: "parent",
+      title: "Pet Parent",
+    };
+    const saved = JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+    saved.push(newUser);
+    localStorage.setItem(USERS_KEY, JSON.stringify(saved));
+    const { password: _pw, ...safe } = newUser;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(safe));
+    setUser(safe);
+    return safe;
+  };
 
-  return <AuthContext.Provider value={{ user, login, logout }}>{children}</AuthContext.Provider>;
+  const logout = () => {
+    localStorage.removeItem(SESSION_KEY);
+    setUser(null);
+  };
+  return (
+    <AuthContext.Provider value={{ user, login, signup, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
